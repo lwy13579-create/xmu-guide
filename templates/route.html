@@ -1,0 +1,294 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-4">
+        <!-- 参数设置卡片 -->
+        <div class="card">
+            <div class="card-header bg-warning">
+                <h5><i class="fas fa-cog"></i> 个性化设置</h5>
+            </div>
+            <div class="card-body">
+                <form id="routeForm">
+                    <!-- 时间预算 -->
+                    <div class="mb-3">
+                        <label for="timeBudget" class="form-label">
+                            <i class="fas fa-clock"></i> 可用时间：<span id="timeValue">2</span> 小时
+                        </label>
+                        <input type="range" class="form-range" id="timeBudget" 
+                               min="1" max="4" value="2" step="0.5">
+                        <div class="d-flex justify-content-between">
+                            <small>1小时</small>
+                            <small>4小时</small>
+                        </div>
+                    </div>
+
+                    <!-- 兴趣偏好 -->
+                    <div class="mb-3">
+                        <label class="form-label">
+                            <i class="fas fa-heart"></i> 兴趣偏好：
+                        </label>
+                        <div class="form-check">
+                            <input class="form-check-input interest-check" type="checkbox" 
+                                   value="拍照" id="interest1">
+                            <label class="form-check-label" for="interest1">拍照打卡</label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input interest-check" type="checkbox" 
+                                   value="历史" id="interest2">
+                            <label class="form-check-label" for="interest2">历史建筑</label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input interest-check" type="checkbox" 
+                                   value="自然" id="interest3">
+                            <label class="form-check-label" for="interest3">自然风光</label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input interest-check" type="checkbox" 
+                                   value="艺术" id="interest4">
+                            <label class="form-check-label" for="interest4">艺术文化</label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input interest-check" type="checkbox" 
+                                   value="运动" id="interest5">
+                            <label class="form-check-label" for="interest5">运动休闲</label>
+                        </div>
+                    </div>
+
+                    <!-- 避开拥挤 -->
+                    <div class="mb-3">
+                        <div class="form-check form-switch">
+                            <input class="form-check-input" type="checkbox" 
+                                   id="avoidCrowded" checked>
+                            <label class="form-check-label" for="avoidCrowded">
+                                <i class="fas fa-users-slash"></i> 避开拥挤景点
+                            </label>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn btn-warning w-100">
+                        <i class="fas fa-route"></i> 生成路线
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <!-- 路线统计 -->
+        <div class="card mt-3" id="routeStats" style="display: none;">
+            <div class="card-header bg-info text-white">
+                <h6><i class="fas fa-chart-bar"></i> 路线统计</h6>
+            </div>
+            <div class="card-body">
+                <div class="d-flex justify-content-between mb-2">
+                    <span>景点数量：</span>
+                    <strong id="spotCount">-</strong>
+                </div>
+                <div class="d-flex justify-content-between mb-2">
+                    <span>预计时长：</span>
+                    <strong id="totalTime">-</strong>
+                </div>
+                <div class="d-flex justify-content-between">
+                    <span>难度等级：</span>
+                    <strong id="difficulty">-</strong>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-8">
+        <!-- 路线展示卡片 -->
+        <div class="card">
+            <div class="card-header bg-warning">
+                <h5><i class="fas fa-map-marked-alt"></i> 推荐路线</h5>
+            </div>
+            <div class="card-body">
+                <div id="routeResult">
+                    <div class="text-center text-muted py-5">
+                        <i class="fas fa-route fa-4x mb-3"></i>
+                        <p>请在左侧设置您的偏好，然后点击"生成路线"</p>
+                    </div>
+                </div>
+
+                <!-- 加载动画 -->
+                <div id="routeLoading" class="text-center py-5" style="display: none;">
+                    <div class="spinner-border text-warning" role="status">
+                        <span class="visually-hidden">生成中...</span>
+                    </div>
+                    <p class="mt-3">AI正在为您规划最佳路线...</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// 时间滑块
+const timeBudget = document.getElementById('timeBudget');
+const timeValue = document.getElementById('timeValue');
+
+timeBudget.addEventListener('input', function() {
+    timeValue.textContent = this.value;
+});
+
+// 生成路线
+document.getElementById('routeForm').addEventListener('submit', async function(e) {
+    e.preventDefault();
+    
+    // 获取参数
+    const time = parseFloat(timeBudget.value);
+    const interests = Array.from(document.querySelectorAll('.interest-check:checked'))
+        .map(cb => cb.value);
+    const avoidCrowded = document.getElementById('avoidCrowded').checked;
+    
+    // 显示加载动画
+    document.getElementById('routeResult').style.display = 'none';
+    document.getElementById('routeLoading').style.display = 'block';
+    
+    try {
+        const response = await axios.post('/api/recommend', {
+            time_budget: time,
+            interests: interests,
+            avoid_crowded: avoidCrowded
+        });
+        
+        if (response.data.code === 200) {
+            const data = response.data.data;
+            displayRoute(data);
+        } else {
+            alert('生成路线失败：' + response.data.message);
+        }
+    } catch (error) {
+        console.error('Error:', error);
+        alert('生成路线出错，请重试');
+    } finally {
+        document.getElementById('routeLoading').style.display = 'none';
+    }
+});
+
+// 显示路线
+function displayRoute(data) {
+    const routeResult = document.getElementById('routeResult');
+    
+    if (data.route.length === 0) {
+        routeResult.innerHTML = `
+            <div class="alert alert-warning">
+                <i class="fas fa-exclamation-triangle"></i> 
+                根据您的条件未找到合适的路线，请调整筛选条件后重试。
+            </div>
+        `;
+        routeResult.style.display = 'block';
+        return;
+    }
+    
+    // 生成路线HTML
+    let html = '<div class="route-timeline">';
+    
+    data.route.forEach((spot, index) => {
+        const isLast = index === data.route.length - 1;
+        
+        html += `
+            <div class="route-item ${isLast ? 'last' : ''}">
+                <div class="route-marker">${spot.order}</div>
+                <div class="route-content">
+                    <div class="card mb-3">
+                        <div class="card-body">
+                            <h5 class="card-title">
+                                ${spot.name}
+                                <span class="badge bg-secondary ms-2">${spot.type}</span>
+                            </h5>
+                            <p class="card-text">${spot.description}</p>
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <small class="text-muted">
+                                        <i class="fas fa-clock"></i> 建议游览：${spot.visit_time}分钟
+                                    </small>
+                                </div>
+                                <div class="col-md-6">
+                                    <small class="text-muted">
+                                        <i class="fas fa-users"></i> 拥挤度：${(spot.congestion * 100).toFixed(0)}%
+                                    </small>
+                                </div>
+                            </div>
+                            <div class="mt-2">
+                                ${spot.tags.map(tag => 
+                                    `<span class="badge bg-light text-dark me-1">${tag}</span>`
+                                ).join('')}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `;
+    });
+    
+    html += '</div>';
+    
+    routeResult.innerHTML = html;
+    routeResult.style.display = 'block';
+    
+    // 显示统计信息
+    document.getElementById('spotCount').textContent = data.total_spots + ' 个';
+    document.getElementById('totalTime').textContent = data.estimated_time + ' 分钟';
+    document.getElementById('difficulty').textContent = 
+        data.difficulty === 'easy' ? '轻松 😊' : '中等 🚶';
+    document.getElementById('routeStats').style.display = 'block';
+}
+</script>
+
+<style>
+.route-timeline {
+    position: relative;
+    padding-left: 50px;
+}
+
+.route-item {
+    position: relative;
+    padding-bottom: 30px;
+}
+
+.route-item:not(.last)::before {
+    content: '';
+    position: absolute;
+    left: -35px;
+    top: 40px;
+    width: 2px;
+    height: calc(100% - 20px);
+    background: linear-gradient(180deg, #ffc107 0%, #ff9800 100%);
+}
+
+.route-marker {
+    position: absolute;
+    left: -50px;
+    top: 0;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #ffc107 0%, #ff9800 100%);
+    color: white;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: bold;
+    font-size: 18px;
+    box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+    z-index: 1;
+}
+
+.route-content {
+    animation: slideIn 0.5s ease-out;
+}
+
+@keyframes slideIn {
+    from {
+        opacity: 0;
+        transform: translateX(20px);
+    }
+    to {
+        opacity: 1;
+        transform: translateX(0);
+    }
+}
+</style>
+{% endblock %}

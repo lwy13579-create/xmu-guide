@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <div class="jumbotron bg-light p-5 rounded">
+            <h1 class="display-4">欢迎来到厦门大学！</h1>
+            <p class="lead">您的智能导游助手，让校园之旅更轻松</p>
+            <hr class="my-4">
+            <p>支持拍照识景、智能问答、路线推荐等功能</p>
+        </div>
+    </div>
+</div>
+
+<!-- 统计卡片 -->
+<div class="row mt-4">
+    <div class="col-md-3">
+        <div class="card text-center">
+            <div class="card-body">
+                <i class="fas fa-users fa-3x text-primary mb-3"></i>
+                <h5 class="card-title">{{ stats.total_visitors }}</h5>
+                <p class="card-text">今日游客</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card text-center">
+            <div class="card-body">
+                <i class="fas fa-map-marked-alt fa-3x text-success mb-3"></i>
+                <h5 class="card-title">{{ stats.hot_spot }}</h5>
+                <p class="card-text">最热景点</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card text-center">
+            <div class="card-body">
+                <i class="fas fa-traffic-light fa-3x text-warning mb-3"></i>
+                <h5 class="card-title">{{ stats.congestion_level }}</h5>
+                <p class="card-text">拥堵程度</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card text-center">
+            <div class="card-body">
+                <i class="fas fa-cloud-sun fa-3x text-info mb-3"></i>
+                <h5 class="card-title">{{ stats.weather }}</h5>
+                <p class="card-text">天气</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 快速功能 -->
+<div class="row mt-5">
+    <div class="col-12">
+        <h3>快速开始</h3>
+    </div>
+    <div class="col-md-4 mt-3">
+        <div class="card">
+            <div class="card-body">
+                <h5 class="card-title"><i class="fas fa-camera"></i> 拍照识景</h5>
+                <p class="card-text">上传景点照片，AI即刻识别并提供详细介绍</p>
+                <a href="/recognition" class="btn btn-primary">立即体验</a>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4 mt-3">
+        <div class="card">
+            <div class="card-body">
+                <h5 class="card-title"><i class="fas fa-robot"></i> 智能问答</h5>
+                <p class="card-text">有任何问题？AI导游助手随时为您解答</p>
+                <a href="/qa" class="btn btn-success">开始提问</a>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4 mt-3">
+        <div class="card">
+            <div class="card-body">
+                <h5 class="card-title"><i class="fas fa-route"></i> 路线规划</h5>
+                <p class="card-text">根据您的时间和兴趣，生成个性化游览路线</p>
+                <a href="/route" class="btn btn-warning">获取路线</a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

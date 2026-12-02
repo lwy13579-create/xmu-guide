@@ -1,0 +1,356 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header bg-danger text-white">
+                <h4><i class="fas fa-fire"></i> 实时人流热力图</h4>
+            </div>
+            <div class="card-body">
+                <!-- 时间选择 -->
+                <div class="row mb-3">
+                    <div class="col-md-6">
+                        <label class="form-label">选择时间段：</label>
+                        <select class="form-select" id="timeSelect">
+                            <option value="all">全天</option>
+                            <option value="09:00">09:00</option>
+                            <option value="12:00">12:00</option>
+                            <option value="15:00" selected>15:00</option>
+                            <option value="18:00">18:00</option>
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">刷新间隔：</label>
+                        <select class="form-select" id="refreshInterval">
+                            <option value="0">手动刷新</option>
+                            <option value="30">30秒</option>
+                            <option value="60" selected>1分钟</option>
+                            <option value="300">5分钟</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- 热力图容器 -->
+                <div id="heatmapContainer" style="min-height: 400px;">
+                    <!-- 加载提示 -->
+                </div>
+
+                <!-- 图例 -->
+                <div class="mt-3">
+                    <div class="d-flex align-items-center justify-content-center">
+                        <span class="me-2">人流密度：</span>
+                        <div class="heatmap-legend">
+                            <div class="legend-item">
+                                <div class="legend-color" style="background: #fff5f0;"></div>
+                                <small>低</small>
+                            </div>
+                            <div class="legend-item">
+                                <div class="legend-color" style="background: #feb24c;"></div>
+                                <small>中</small>
+                            </div>
+                            <div class="legend-item">
+                                <div class="legend-color" style="background: #f03b20;"></div>
+                                <small>高</small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 统计信息 -->
+                <div class="row mt-4">
+                    <div class="col-md-4">
+                        <div class="stat-card bg-success text-white p-3 rounded">
+                            <h6>人流最少</h6>
+                            <h4 id="minCongestion">-</h4>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="stat-card bg-warning text-white p-3 rounded">
+                            <h6>平均拥挤度</h6>
+                            <h4 id="avgCongestion">-</h4>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="stat-card bg-danger text-white p-3 rounded">
+                            <h6>人流最多</h6>
+                            <h4 id="maxCongestion">-</h4>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+<script>
+let refreshTimer = null;
+let myChart = null;
+
+// 加载热力图数据
+async function loadHeatmap() {
+    const container = document.getElementById('heatmapContainer');
+
+    // 显示加载状态
+    if (!myChart) {
+        container.innerHTML = `
+            <div class="text-center py-5">
+                <div class="spinner-border text-danger" role="status">
+                    <span class="visually-hidden">加载中...</span>
+                </div>
+                <p class="mt-2">加载热力图数据...</p>
+            </div>
+        `;
+    }
+
+    try {
+        const response = await axios.get('/api/heatmap');
+
+        if (response.data.code === 200) {
+            const data = response.data.data;
+            renderHeatmap(data);
+            updateStats(data);
+        } else {
+            throw new Error(response.data.message || '加载失败');
+        }
+    } catch (error) {
+        console.error('Error:', error);
+        container.innerHTML = `
+            <div class="alert alert-danger">
+                <i class="fas fa-exclamation-triangle"></i> 加载热力图失败：${error.message}
+                <button class="btn btn-sm btn-danger ms-3" onclick="loadHeatmap()">
+                    <i class="fas fa-redo"></i> 重试
+                </button>
+            </div>
+        `;
+    }
+}
+
+// 渲染热力图 (使用ECharts)
+function renderHeatmap(data) {
+    const timeSelect = document.getElementById('timeSelect');
+    const selectedTime = timeSelect.value;
+
+    // 按时间过滤数据
+    let filteredData = data;
+    if (selectedTime !== 'all') {
+        filteredData = data.filter(d => d.time === selectedTime);
+    }
+
+    // 获取唯一的时间和景点
+    const times = [...new Set(filteredData.map(d => d.time))].sort();
+    const spots = [...new Set(filteredData.map(d => d.spot))];
+
+    // 转换数据格式为 [x, y, value]
+    const heatmapData = filteredData.map(item => {
+        const xIndex = spots.indexOf(item.spot);
+        const yIndex = times.indexOf(item.time);
+        return [xIndex, yIndex, item.value];
+    });
+
+    // 初始化图表
+    const container = document.getElementById('heatmapContainer');
+    container.innerHTML = ''; // 清空加载提示
+
+    if (!myChart) {
+        myChart = echarts.init(container);
+    }
+
+    // 配置项
+    const option = {
+        tooltip: {
+            position: 'top',
+            formatter: function(params) {
+                return `<strong>${spots[params.value[0]]}</strong><br/>
+                        时间: ${times[params.value[1]]}<br/>
+                        拥挤度: ${params.value[2].toFixed(1)}%`;
+            }
+        },
+        grid: {
+            height: '60%',
+            top: '10%',
+            left: '120px',
+            right: '50px'
+        },
+        xAxis: {
+            type: 'category',
+            data: spots,
+            splitArea: {
+                show: true
+            },
+            axisLabel: {
+                rotate: 45,
+                interval: 0
+            }
+        },
+        yAxis: {
+            type: 'category',
+            data: times,
+            splitArea: {
+                show: true
+            }
+        },
+        visualMap: {
+            min: 0,
+            max: 100,
+            calculable: true,
+            orient: 'horizontal',
+            left: 'center',
+            bottom: '5%',
+            inRange: {
+                color: ['#fff5f0', '#feb24c', '#f03b20']
+            },
+            text: ['高', '低'],
+            textStyle: {
+                color: '#333'
+            }
+        },
+        series: [{
+            name: '人流密度',
+            type: 'heatmap',
+            data: heatmapData,
+            label: {
+                show: true,
+                formatter: function(params) {
+                    return params.value[2].toFixed(0) + '%';
+                }
+            },
+            emphasis: {
+                itemStyle: {
+                    shadowBlur: 10,
+                    shadowColor: 'rgba(0, 0, 0, 0.5)'
+                }
+            }
+        }]
+    };
+
+    // 设置配置项
+    myChart.setOption(option);
+
+    // 响应式
+    window.addEventListener('resize', function() {
+        if (myChart) {
+            myChart.resize();
+        }
+    });
+}
+
+// 更新统计信息
+function updateStats(data) {
+    if (!data || data.length === 0) {
+        document.getElementById('minCongestion').textContent = '无数据';
+        document.getElementById('avgCongestion').textContent = '无数据';
+        document.getElementById('maxCongestion').textContent = '无数据';
+        return;
+    }
+
+    const values = data.map(d => d.value);
+    const minValue = Math.min(...values);
+    const maxValue = Math.max(...values);
+    const avgValue = values.reduce((a, b) => a + b, 0) / values.length;
+
+    const minSpot = data.find(d => d.value === minValue);
+    const maxSpot = data.find(d => d.value === maxValue);
+
+    document.getElementById('minCongestion').textContent =
+        `${minSpot.spot} (${minValue.toFixed(0)}%)`;
+    document.getElementById('avgCongestion').textContent =
+        `${avgValue.toFixed(0)}%`;
+    document.getElementById('maxCongestion').textContent =
+        `${maxSpot.spot} (${maxValue.toFixed(0)}%)`;
+}
+
+// 时间选择变化
+document.getElementById('timeSelect').addEventListener('change', function() {
+    loadHeatmap();
+});
+
+// 刷新间隔变化
+document.getElementById('refreshInterval').addEventListener('change', function() {
+    const interval = parseInt(this.value);
+
+    // 清除旧定时器
+    if (refreshTimer) {
+        clearInterval(refreshTimer);
+        refreshTimer = null;
+    }
+
+    // 设置新定时器
+    if (interval > 0) {
+        refreshTimer = setInterval(loadHeatmap, interval * 1000);
+    }
+});
+
+// 页面加载时初始化
+document.addEventListener('DOMContentLoaded', function() {
+    setTimeout(() => {
+        loadHeatmap();
+
+        // 设置默认刷新间隔（1分钟）
+        const defaultInterval = 60;
+        refreshTimer = setInterval(loadHeatmap, defaultInterval * 1000);
+    }, 500);
+});
+
+// 页面卸载时清除定时器
+window.addEventListener('beforeunload', function() {
+    if (refreshTimer) {
+        clearInterval(refreshTimer);
+    }
+    if (myChart) {
+        myChart.dispose();
+    }
+});
+</script>
+
+<style>
+#heatmapContainer {
+    width: 100%;
+    height: 500px;
+}
+
+.heatmap-legend {
+    display: flex;
+    gap: 20px;
+}
+
+.legend-item {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.legend-color {
+    width: 40px;
+    height: 20px;
+    border: 1px solid #ddd;
+    border-radius: 3px;
+}
+
+.stat-card {
+    text-align: center;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    transition: all 0.3s ease;
+}
+
+.stat-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+}
+
+.stat-card h6 {
+    margin-bottom: 10px;
+    opacity: 0.9;
+    font-size: 0.9em;
+}
+
+.stat-card h4 {
+    font-weight: bold;
+    font-size: 1.3em;
+    margin: 0;
+}
+</style>
+{% endblock %}

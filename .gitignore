@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+.idea/
+.pytest_cache/
+.venv/
+venv/
+*.log
+.DS_Store
+
+# 用户上传的临时图片，不入库
+static/uploads/*
+!static/uploads/.gitkeep

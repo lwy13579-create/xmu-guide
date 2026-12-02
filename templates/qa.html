@@ -1,0 +1,165 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-8 mx-auto">
+        <div class="card">
+            <div class="card-header bg-success text-white">
+                <h4><i class="fas fa-robot"></i> AI导游助手</h4>
+            </div>
+            <div class="card-body">
+                <!-- 聊天历史 -->
+                <div id="chatHistory" class="chat-history mb-3" style="height: 400px; overflow-y: auto; border: 1px solid #ddd; padding: 15px; border-radius: 5px; background-color: #f8f9fa;">
+                    <div class="text-center text-muted">
+                        <i class="fas fa-comments fa-3x mb-3"></i>
+                        <p>您好！我是厦大AI导游，有什么可以帮您的吗？</p>
+                        <div class="mt-3">
+                            <small>您可以问我：</small>
+                            <div class="d-flex flex-wrap gap-2 justify-content-center mt-2">
+                                <button class="btn btn-sm btn-outline-secondary quick-question">开放时间</button>
+                                <button class="btn btn-sm btn-outline-secondary quick-question">如何预约</button>
+                                <button class="btn btn-sm btn-outline-secondary quick-question">芙蓉湖在哪</button>
+                                <button class="btn btn-sm btn-outline-secondary quick-question">停车场</button>
+                                <button class="btn btn-sm btn-outline-secondary quick-question">推荐拍照地点</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 输入框 -->
+                <form id="qaForm">
+                    <div class="input-group">
+                        <input type="text" class="form-control" id="questionInput" 
+                               placeholder="输入您的问题..." required>
+                        <button class="btn btn-success" type="submit" id="sendBtn">
+                            <i class="fas fa-paper-plane"></i> 发送
+                        </button>
+                    </div>
+                </form>
+
+                <!-- 常见问题快捷按钮 -->
+                <div class="mt-3">
+                    <small class="text-muted">常见问题：</small>
+                    <div class="d-flex flex-wrap gap-2 mt-2">
+                        <button class="btn btn-sm btn-outline-info quick-question">门票价格</button>
+                        <button class="btn btn-sm btn-outline-info quick-question">交通指南</button>
+                        <button class="btn btn-sm btn-outline-info quick-question">芙蓉隧道介绍</button>
+                        <button class="btn btn-sm btn-outline-info quick-question">周边美食</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const chatHistory = document.getElementById('chatHistory');
+const qaForm = document.getElementById('qaForm');
+const questionInput = document.getElementById('questionInput');
+const sendBtn = document.getElementById('sendBtn');
+
+// 添加消息到聊天历史
+function addMessage(message, isUser = false) {
+    const messageDiv = document.createElement('div');
+    messageDiv.className = `message ${isUser ? 'user-message' : 'bot-message'} mb-3`;
+    
+    const time = new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
+    
+    messageDiv.innerHTML = `
+        <div class="${isUser ? 'text-end' : ''}">
+            <div class="d-inline-block ${isUser ? 'bg-primary text-white' : 'bg-white'} p-3 rounded" 
+                 style="max-width: 70%; text-align: left; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
+                <div style="font-size: 0.9em;">
+                    ${isUser ? '<i class="fas fa-user"></i>' : '<i class="fas fa-robot"></i>'} 
+                    <strong>${isUser ? '我' : 'AI导游'}</strong>
+                </div>
+                <div class="mt-2">${message}</div>
+                <div class="text-end mt-1" style="font-size: 0.75em; opacity: 0.7;">${time}</div>
+            </div>
+        </div>
+    `;
+    
+    chatHistory.appendChild(messageDiv);
+    chatHistory.scrollTop = chatHistory.scrollHeight;
+}
+
+// 发送问题
+async function sendQuestion(question) {
+    if (!question.trim()) return;
+    
+    // 显示用户问题
+    addMessage(question, true);
+    questionInput.value = '';
+    
+    // 禁用发送按钮
+    sendBtn.disabled = true;
+    sendBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> 思考中...';
+    
+    try {
+        const response = await axios.post('/api/qa', {
+            question: question
+        });
+        
+        if (response.data.code === 200) {
+            // 显示AI回答
+            setTimeout(() => {
+                addMessage(response.data.data.answer, false);
+            }, 500);
+        } else {
+            addMessage('抱歉，我遇到了一些问题，请稍后再试。', false);
+        }
+    } catch (error) {
+        console.error('Error:', error);
+        addMessage('抱歉，服务暂时不可用，请稍后再试。', false);
+    } finally {
+        sendBtn.disabled = false;
+        sendBtn.innerHTML = '<i class="fas fa-paper-plane"></i> 发送';
+    }
+}
+
+// 表单提交
+qaForm.addEventListener('submit', function(e) {
+    e.preventDefault();
+    const question = questionInput.value;
+    sendQuestion(question);
+});
+
+// 快捷问题按钮
+document.querySelectorAll('.quick-question').forEach(button => {
+    button.addEventListener('click', function() {
+        const question = this.textContent;
+        questionInput.value = question;
+        sendQuestion(question);
+    });
+});
+
+// 回车发送
+questionInput.addEventListener('keypress', function(e) {
+    if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        qaForm.dispatchEvent(new Event('submit'));
+    }
+});
+</script>
+
+<style>
+.chat-history {
+    background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+}
+
+.user-message .bg-primary {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%) !important;
+}
+
+.bot-message .bg-white {
+    background: #ffffff !important;
+    border: 1px solid #e0e0e0;
+}
+
+.quick-question {
+    margin: 2px;
+}
+</style>
+{% endblock %}
